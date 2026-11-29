@@ -517,10 +517,10 @@ fn exec_quoted(path: &str) -> Option<String> {
     Some(out)
 }
 
-/// The XDG autostart entry that starts Jarvis when the user logs in.
+/// The XDG autostart entry that starts AERON when the user logs in.
 fn autostart_entry(program: &str) -> Option<String> {
     let exec = exec_quoted(program)?;
-    Some(format!("[Desktop Entry]\nType=Application\nName=Jarvis\nComment=AI desktop companion\nExec={exec}\nIcon=jarvis\nTerminal=false\nX-GNOME-Autostart-enabled=true\n"))
+    Some(format!("[Desktop Entry]\nType=Application\nName=AERON\nComment=AI desktop companion\nExec={exec}\nIcon=jarvis\nTerminal=false\nX-GNOME-Autostart-enabled=true\n"))
 }
 
 /// Whether an autostart entry is switched on: desktops' own "startup apps" settings switch one off by adding
@@ -535,19 +535,24 @@ fn autostart_dir() -> Option<PathBuf> {
 }
 
 fn autostart_file() -> Option<PathBuf> {
-    Some(autostart_dir()?.join("jarvis.desktop"))
+    Some(autostart_dir()?.join("aeron.desktop"))
 }
 
-/// Before the rename the entry was roamies.desktop, starting the old roamies binary: it's replaced by jarvis.desktop
-/// (switched on only if the old one was, and only when there's no new one yet) and removed, so login never starts the
-/// old file. Returns whether the new entry should be written.
+/// Migrate previous Roamies and Jarvis autostart entries to AERON.
+/// Preserve the old enabled state, remove the legacy entries, and never overwrite an existing AERON entry.
 fn replace_old_autostart(dir: &std::path::Path) -> bool {
-    let old = dir.join("roamies.desktop");
-    let Ok(entry) = std::fs::read_to_string(&old) else { return false };
-    let _ = std::fs::remove_file(&old);
-    autostart_on(&entry) && !dir.join("jarvis.desktop").exists()
+    let mut should_enable = false;
+    for name in ["jarvis.desktop", "roamies.desktop"] {
+        let old = dir.join(name);
+        if let Ok(entry) = std::fs::read_to_string(&old) {
+            let _ = std::fs::remove_file(&old);
+            if autostart_on(&entry) {
+                should_enable = true;
+            }
+        }
+    }
+    should_enable && !dir.join("aeron.desktop").exists()
 }
-
 /// Open at Login: an entry in ~/.config/autostart, which GNOME, KDE and the other XDG desktops all run. It starts
 /// the AppImage file when this is one (its inner binary lives in a mount that's gone after it quits), else this
 /// binary. `set`: None just reports. Returns (supported, on).
@@ -606,24 +611,32 @@ mod tests {
     use super::*;
 
     #[test]
-    fn the_old_autostart_entry_is_replaced() {
-        let dir = std::env::temp_dir().join(format!("jarvis-autostart-{}", std::process::id()));
+    fn legacy_autostart_entries_are_migrated_to_aeron() {
+        let dir = std::env::temp_dir().join(format!("aeron-autostart-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
-        assert!(!replace_old_autostart(&dir), "no old entry: nothing to do");
-        std::fs::write(dir.join("roamies.desktop"), "[Desktop Entry]\nExec=roamies\n").unwrap();
-        assert!(replace_old_autostart(&dir), "an old entry that was on: write the new one");
-        assert!(!dir.join("roamies.desktop").exists(), "and the old one is gone");
+
+        assert!(!replace_old_autostart(&dir), "no old entries: nothing to migrate");
+
+        std::fs::write(dir.join("jarvis.desktop"), "[Desktop Entry]\nExec=jarvis\n").unwrap();
+        assert!(replace_old_autostart(&dir), "an enabled Jarvis entry enables AERON");
+        assert!(!dir.join("jarvis.desktop").exists(), "the Jarvis entry is removed");
+
         std::fs::write(dir.join("roamies.desktop"), "[Desktop Entry]\nExec=roamies\nHidden=true\n").unwrap();
-        assert!(!replace_old_autostart(&dir), "switched off stays off");
-        assert!(!dir.join("roamies.desktop").exists());
-        std::fs::write(dir.join("roamies.desktop"), "[Desktop Entry]\nExec=roamies\n").unwrap();
-        std::fs::write(dir.join("jarvis.desktop"), "[Desktop Entry]\nExec=jarvis\nHidden=true\n").unwrap();
-        assert!(!replace_old_autostart(&dir), "an existing new entry is kept as it is");
-        assert!(!dir.join("roamies.desktop").exists());
+        assert!(!replace_old_autostart(&dir), "a disabled Roamies entry stays disabled");
+        assert!(!dir.join("roamies.desktop").exists(), "the Roamies entry is removed");
+
+        std::fs::write(dir.join("jarvis.desktop"), "[Desktop Entry]\nExec=jarvis\n").unwrap();
+        std::fs::write(dir.join("roamies.desktop"), "[Desktop Entry]\nExec=roamies\nHidden=true\n").unwrap();
+        assert!(replace_old_autostart(&dir), "an enabled legacy entry takes precedence over a disabled one");
+
+        std::fs::write(dir.join("aeron.desktop"), "[Desktop Entry]\nExec=aeron\nHidden=true\n").unwrap();
+        std::fs::write(dir.join("jarvis.desktop"), "[Desktop Entry]\nExec=jarvis\n").unwrap();
+        assert!(!replace_old_autostart(&dir), "an existing AERON entry is never overwritten");
+        assert!(std::fs::read_to_string(dir.join("aeron.desktop")).unwrap().contains("Hidden=true"));
+
         let _ = std::fs::remove_dir_all(&dir);
     }
-
     #[test]
     fn the_overlay_is_unmanaged_on_cosmic_only() {
         assert!(unmanaged_for(Some("COSMIC"), None));
@@ -654,7 +667,7 @@ mod tests {
     #[test]
     fn the_autostart_entry_quotes_the_program() {
         let e = autostart_entry("/home/kai/Apps/Jarvis 0.1.33.AppImage").expect("an entry");
-        assert!(e.starts_with("[Desktop Entry]\nType=Application\nName=Jarvis\n"));
+        assert!(e.starts_with("[Desktop Entry]\nType=Application\nName=AERON\n"));
         assert!(e.contains("\nExec=\"/home/kai/Apps/Jarvis 0.1.33.AppImage\"\n"), "{e}");
         assert_eq!(exec_quoted("/usr/bin/jarvis").as_deref(), Some("\"/usr/bin/jarvis\""));
         // Characters a shell or the desktop would act on stay literal.

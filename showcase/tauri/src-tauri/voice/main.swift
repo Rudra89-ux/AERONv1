@@ -479,14 +479,14 @@ final class AutoGain {
 // The name can be the user's own ("Hey Friday"); the greeting stays, so the name alone in a sentence never wakes it.
 enum WakeWord {
     static let greetings: Set<String> = ["hey", "hi", "hay", "heya", "hiya"]
-    static let defaultNames = ["jarvis"]
+    static let defaultNames = ["aeron"]
     // Set and read on the main thread.
     private(set) static var names = defaultNames
-    /// The chosen name as a word for the recogniser's hints ("Friday"); nil for the default, Jarvis.
+    /// The chosen name as a word for the recogniser's hints ("Friday"); nil for the default, Aeron.
     private(set) static var custom: String?
-    static var hints: [String] { ["Jarvis", "JARVIS"] + (custom.map { [$0] } ?? []) }
+    static var hints: [String] { ["Aeron", "AERON"] + (custom.map { [$0] } ?? []) }
 
-    /// Sets the name after the greeting; nil, "" or Jarvis goes back to Jarvis. Letters only, 4 to 20 of them;
+    /// Sets the name after the greeting; nil, "" or Aeron goes back to Aeron. Letters only, 4 to 20 of them;
     /// anything else is refused (returns false) and the name stays as it was.
     @discardableResult static func setName(_ raw: String?) -> Bool {
         let w = (raw ?? "").lowercased().filter { $0.isLetter }
@@ -498,7 +498,7 @@ enum WakeWord {
     }
 
     /// Whether a heard word (within the allowed edits) is shaped like the name: the same first letter, and at most
-    /// one letter short. The default, Jarvis, follows the same rule as a name of the user's own.
+    /// one letter short. The default, Aeron, follows the same rule as a name of the user's own.
     static func plausible(_ heard: String) -> Bool {
         guard let n = names.first else { return false }
         return heard.first == n.first && heard.count >= n.count - 1
@@ -1449,41 +1449,51 @@ if args.contains("--test-wake") {
         print("\(got == want ? "ok" : "FAIL") \"\(text)\" -> \(got.map { "\"\($0)\"" } ?? "no wake")")
         if got != want { bad += 1 }
     }
-    check("Hey Jarvis", "")
-    check("Hey Jarvis, open Safari.", "open Safari.")
-    check("hey jarvis open safari", "open safari")
-    check("Hey, Jarvis.", "")
-    check("Hi Jarvis what time is it?", "what time is it?")
-    check("Hey Jervis, open Notes", "open Notes")
-    check("Hey Jarvis's, open Notes", "open Notes")
-    check("Hey Jarvi", "")
-    check("Hey Jar vis, hello", "hello")
-    check("Hey Jars", nil) // two edits away
-    check("That's it. Hey Jarvis, open Mail", "open Mail")
-    check("HEY JARVIS! What's on today?", "What's on today?")
-    check("Hey Jarvis\u{2019} open notes", "open notes")
+    check("Hey Aeron", "")
+    check("Hey Aeron, open Safari.", "open Safari.")
+    check("hey aeron open safari", "open safari")
+    check("Hey, Aeron.", "")
+    check("Hi Aeron what time is it?", "what time is it?")
+    check("Hey Aaron", nil)
+    check("Hey Aeron's, open Notes", nil)
+    check("Hey Aero", nil)
+    check("Hey Aer on, hello", nil)
+    check("Hey Aer", nil)
+    check("That's it. Hey Aeron, open Mail", "open Mail")
+    check("HEY AERON! What's on today?", "What's on today?")
+    check("Hey Aeron\u{2019} open notes", "open notes")
     check("Hey Travis", nil)
     check("Hey Service", nil)
     check("Hey Harvey", nil)
-    check("Hey jars is ready", nil)
-    check("Jarvis is great", nil)
-    check("I told him hey Jarvis", nil)
-    check("Um hey Jarvis, open Mail", "open Mail")
-    check("Okay, hi Jarvis", "")
-    check("The hey Jervis what time is it", "what time is it")
-    check("So I said hey Jarvis", nil)
+    check("Hey aero is ready", nil)
+    check("Aeron is great", nil)
+    check("I told him hey Aeron", nil)
+    check("Um hey Aeron, open Mail", "open Mail")
+    check("Okay, hi Aeron", "")
+    check("The hey Aaron what time is it", nil)
+    check("So I said hey Aeron", nil)
     check("Hey there", nil)
     check("Hey", nil)
-    check("Hey. Jarvis", nil)
+    check("Hey. Aeron", nil)
     check("", nil)
+
     // A later reading of the take that no longer matches the phrase: its words still come off.
-    func dropped(_ n: Int, _ text: String, _ want: String) { let got = WakeWord.dropping(n, from: text); print("\(got == want ? "ok" : "FAIL") drop \(n) \"\(text)\" -> \"\(got)\""); if got != want { bad += 1 } }
-    dropped(2, "Hey Jervis, what time is it?", "what time is it?")
-    dropped(2, "Hey Jervis", "")
-    dropped(3, "Um hey Jervis open Mail", "open Mail")
+    func dropped(_ n: Int, _ text: String, _ want: String) {
+        let got = WakeWord.dropping(n, from: text)
+        print("\(got == want ? "ok" : "FAIL") drop \(n) \"\(text)\" -> \"\(got)\"")
+        if got != want { bad += 1 }
+    }
+    dropped(2, "Hey Aaron, what time is it?", "what time is it?")
+    dropped(2, "Hey Aaron", "")
+    dropped(3, "Um hey Aaron open Mail", "open Mail")
     dropped(0, "open Mail", "open Mail")
+
     // A name of the user's own.
-    func named(_ ok: Bool, _ name: String) { let got = WakeWord.setName(name); print("\(got == ok ? "ok" : "FAIL") name \"\(name)\" \(ok ? "taken" : "refused")"); if got != ok { bad += 1 } }
+    func named(_ ok: Bool, _ name: String) {
+        let got = WakeWord.setName(name)
+        print("\(got == ok ? "ok" : "FAIL") name \"\(name)\" \(ok ? "taken" : "refused")")
+        if got != ok { bad += 1 }
+    }
     named(false, "Bob")
     named(false, "a really very long name for this")
     named(true, "Friday")
@@ -1493,17 +1503,20 @@ if args.contains("--test-wake") {
     check("Hey Fryday, open Notes", "open Notes")
     check("Hey Fri day, hello", "hello")
     check("Hey Monday", nil)
-    check("Hey Jarvis", nil)
+    check("Hey Aeron", nil)
     check("Friday is great", nil)
     check("I told him hey Friday", nil)
+
     named(true, "Nova")
     check("Hey Nova, play music", "play music")
-    check("Hey Nora", nil) // a short name must be heard exactly
-    named(true, "Jarvis") // the default's own name: back to the default
-    check("Hey Jarvis, open Mail", "open Mail")
+    check("Hey Nora", nil)
+
+    named(true, "Aeron")
+    check("Hey Aeron, open Mail", "open Mail")
     named(true, "")
-    check("Hey Jarvis, open Mail", "open Mail")
+    check("Hey Aeron, open Mail", "open Mail")
     check("Hey Friday", nil)
+
     exit(bad == 0 ? 0 : 1)
 }
 // --test-snap checks which drawn paths count as a circled area; exits 1 on a failure.

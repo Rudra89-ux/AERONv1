@@ -265,7 +265,7 @@ fn set_hot(window: WebviewWindow, hot: bool) {
     let _ = window.set_ignore_cursor_events(!hot);
 }
 
-/// Linux: the parts of this overlay that take clicks, as [x, y, w, h, …] in CSS px (host.js). Everything else
+/// Linux: the parts of this overlay that take clicks, as [x, y, w, h, â€¦] in CSS px (host.js). Everything else
 /// passes through to whatever is below.
 #[tauri::command]
 fn set_hit_rects(window: WebviewWindow, rects: Vec<f64>) {
@@ -595,7 +595,7 @@ fn panel_hide(app: AppHandle) {
     hide_panel(&app, "panel");
 }
 
-/// The panel's "Choose folder…" (the second brain): the system's folder dialog, opened from Rust so the webview needs no
+/// The panel's "Choose folderâ€¦" (the second brain): the system's folder dialog, opened from Rust so the webview needs no
 /// dialog permission. The chosen folder's full path, or None when it's cancelled. Async, so the wait isn't on the
 /// main thread (the dialog itself runs there).
 #[tauri::command]
@@ -657,7 +657,7 @@ fn intro_at_tray(app: &AppHandle, tray: Option<tauri::Rect>, text: &str) {
 
 // ---------- menu bar icon ----------
 
-/// The "Wave" icon: the Sidekick waving a floating mitt, as a 12×12 LED grid.
+/// The "Wave" icon: the Sidekick waving a floating mitt, as a 12Ã—12 LED grid.
 const TRAY_ART: [&str; 12] = [
     "............",
     "..........#.",
@@ -755,7 +755,7 @@ fn show_panel(app: &AppHandle, rect: Option<tauri::Rect>, toggle: bool) {
         Some(w) => w,
         None => {
             let b = WebviewWindowBuilder::new(app, PANEL_LABEL, WebviewUrl::App("panel/index.html".into()))
-                .title("Jarvis")
+                .title("AERON")
                 .inner_size(PANEL_W, PANEL_H)
                 .resizable(false)
                 .maximizable(false)
@@ -884,7 +884,7 @@ fn set_panel_position(w: &WebviewWindow, x: f64, y: f64, _s: f64) {
 
 // ---------- setup guide window ----------
 
-/// While the setup guide is open Jarvis is a normal app (Dock icon, ⌘Tab), so it's easy to get
+/// While the setup guide is open Jarvis is a normal app (Dock icon, âŒ˜Tab), so it's easy to get
 /// back to after a trip to System Settings. Otherwise it lives only in the menu bar.
 fn set_dock(app: &AppHandle, visible: bool) {
     #[cfg(target_os = "macos")]
@@ -913,7 +913,7 @@ fn open_onboarding(app: &AppHandle, mode: Option<&str>) {
     }
     let url = if chat { "onboarding/index.html?mode=chat" } else { "onboarding/index.html" };
     let mut b = WebviewWindowBuilder::new(app, ONBOARDING_LABEL, WebviewUrl::App(url.into()))
-        .title(if chat { "Get to know you" } else { "Welcome to Jarvis" })
+        .title(if chat { "Get to know you" } else { "Welcome to AERON" })
         .inner_size(780.0, 540.0)
         .resizable(false)
         .maximizable(false)
@@ -1105,7 +1105,7 @@ fn build_overlays(app: &AppHandle) -> tauri::Result<()> {
         #[cfg(not(target_os = "linux"))]
         let unmanaged = false;
         let w = WebviewWindowBuilder::new(app, label, WebviewUrl::App("desktop.html".into()))
-            .title("Jarvis")
+            .title("AERON")
             .visible(!unmanaged)
             .transparent(true)
             .decorations(false)
@@ -1562,8 +1562,8 @@ fn fallback_menu(app: &AppHandle, status: &str) {
     set_menu(app, &[
         json!({ "id": "status", "label": status, "enabled": false }),
         json!({ "sep": true }),
-        json!({ "id": "restart", "label": "Restart Jarvis" }),
-        json!({ "id": "quit", "label": "Quit Jarvis" }),
+        json!({ "id": "restart", "label": "Restart AERON" }),
+        json!({ "id": "quit", "label": "Quit AERON" }),
     ]);
 }
 
@@ -1641,7 +1641,7 @@ fn login_item(app: &AppHandle, set: Option<bool>) {
     #[cfg(target_os = "macos")]
     let (supported, on, approval) = {
         use objc2_service_management::{SMAppService, SMAppServiceStatus};
-        let in_apps = exe_s.starts_with("/Applications/") || exe_s.contains("/Applications/Jarvis.app/");
+        let in_apps = exe_s.starts_with("/Applications/");
         if !objc2::available!(macos = 13.0) || !installed || !in_apps {
             (false, false, false)
         } else {
@@ -1667,8 +1667,13 @@ fn login_item(app: &AppHandle, set: Option<bool>) {
         if !installed {
             (false, false, false)
         } else {
-            let add = || { let v = format!("\"{}\"", exe.display()); reg(&["add", KEY, "/v", "Jarvis", "/t", "REG_SZ", "/d", &v, "/f"]) };
-            // Before the rename the entry was "Roamies", pointing at roamies.exe: it's replaced by "Jarvis" (this exe),
+            let add = || { let v = format!("\"{}\"", exe.display()); reg(&["add", KEY, "/v", "AERON", "/t", "REG_SZ", "/d", &v, "/f"]) };
+            // Migrate the previous Jarvis startup entry to AERON.
+            if reg(&["query", KEY, "/v", "Jarvis"]) {
+                reg(&["delete", KEY, "/v", "Jarvis", "/f"]);
+                if set != Some(false) { add(); }
+            }
+            // Before the rename the entry was "Roamies", pointing at roamies.exe: it's replaced by "AERON" (this exe),
             // so login never starts the old file.
             if reg(&["query", KEY, "/v", "Roamies"]) {
                 reg(&["delete", KEY, "/v", "Roamies", "/f"]);
@@ -1676,10 +1681,10 @@ fn login_item(app: &AppHandle, set: Option<bool>) {
             }
             match set {
                 Some(true) => { add(); }
-                Some(false) => { reg(&["delete", KEY, "/v", "Jarvis", "/f"]); }
+                Some(false) => { reg(&["delete", KEY, "/v", "AERON", "/f"]); }
                 None => {}
             }
-            (true, reg(&["query", KEY, "/v", "Jarvis"]), false)
+            (true, reg(&["query", KEY, "/v", "AERON"]), false)
         }
     };
     #[cfg(target_os = "linux")]
@@ -1946,12 +1951,12 @@ fn main() {
                 app.set_menu(Menu::default(app.handle())?)?;
             }
 
-            let starting = MenuItem::with_id(app, "status", "Starting Jarvis…", false, None::<&str>)?;
-            let quit = MenuItem::with_id(app, "quit", "Quit Jarvis", true, None::<&str>)?;
+            let starting = MenuItem::with_id(app, "status", "Starting AERONâ€¦", false, None::<&str>)?;
+            let quit = MenuItem::with_id(app, "quit", "Quit AERON", true, None::<&str>)?;
             let menu = Menu::with_items(app, &[&starting, &quit])?;
             // Left click opens the panel; right click shows the short menu.
             let mut tray = TrayIconBuilder::with_id("jarvis")
-                .tooltip("Jarvis")
+                .tooltip("AERON")
                 .menu(&menu)
                 .show_menu_on_left_click(false)
                 .on_tray_icon_event(|tray, e| {
@@ -1989,7 +1994,7 @@ fn main() {
             Ok(())
         })
         .build(tauri::generate_context!())
-        .expect("failed to run Jarvis")
+        .expect("failed to run AERON")
         .run(|_, e| {
             if matches!(e, tauri::RunEvent::ExitRequested { .. } | tauri::RunEvent::Exit) {
                 sidecar::QUITTING.store(true, Ordering::SeqCst);
